@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grüne Hölle · 100-Runden Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Oswald:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --asphalt:#111412;
+    --asphalt-2:#1a1f1c;
+    --panel:#1e2521;
+    --ring-green:#0d3b2a;
+    --ring-green-bright:#3fa46a;
+    --sign-white:#f0ede2;
+    --curb-red:#c1440e;
+    --curb-yellow:#e0b23a;
+    --track-line:#3a423c;
+    --track-dim:#2a322c;
+    --text-dim:#8a9289;
+    font-size:16px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, #1c2620 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 110%, #1a2420 0%, transparent 50%),
+      var(--asphalt);
+    color:var(--sign-white);
+    font-family:'Oswald',sans-serif;
+    min-height:100vh;
+    padding:28px 18px 60px;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  header{margin-bottom:22px;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.72rem;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--ring-green-bright);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .eyebrow::before{
+    content:'';
+    width:22px;height:2px;background:var(--curb-yellow);
+    display:inline-block;
+  }
+  h1{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:clamp(2.1rem,5.5vw,3.4rem);
+    line-height:1.02;
+    letter-spacing:.01em;
+    margin:8px 0 6px;
+    text-transform:uppercase;
+  }
+  h1 span{color:var(--ring-green-bright);}
+  .subtitle{color:var(--text-dim);font-size:.95rem;max-width:640px;line-height:1.5;}
+
+  /* ---- layout ---- */
+  .stage{
+    display:grid;
+    grid-template-columns:1.5fr 1fr;
+    gap:16px;
+    margin-top:24px;
+  }
+  @media (max-width:860px){
+    .stage{grid-template-columns:1fr;}
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid #2b332e;
+    border-radius:10px;
+    padding:18px;
+    position:relative;
+    overflow:hidden;
+  }
+  .panel::before{
+    content:'';
+    position:absolute;top:0;left:0;right:0;height:3px;
+    background:repeating-linear-gradient(90deg,var(--sign-white) 0 14px, var(--asphalt-2) 14px 28px);
+    opacity:.5;
+  }
+
+  /* ---- track map ---- */
+  .track-panel{display:flex;flex-direction:column;gap:10px;}
+  .track-svg-holder{width:100%;aspect-ratio:1000/640;background:var(--asphalt-2);border-radius:8px;border:1px solid #262d28;}
+  #cornerLabel{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.78rem;
+    color:var(--text-dim);
+    letter-spacing:.03em;
+  }
+  #cornerLabel b{color:var(--sign-white);font-weight:700;}
+
+  /* the enamel sign showing current corner, styled after real Nordschleife track marker boards */
+  .sign{
+    align-self:flex-start;
+    background:var(--ring-green);
+    border:2px solid var(--sign-white);
+    border-radius:4px;
+    padding:9px 16px;
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:1.15rem;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--sign-white);
+    box-shadow:0 3px 0 rgba(0,0,0,.35);
+    min-width:180px;
+  }
+  .sign small{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:500;
+    font-size:.62rem;
+    letter-spacing:.14em;
+    color:#b9d8c6;
+    text-transform:uppercase;
+    margin-bottom:2px;
+  }
+
+  /* ---- readout / lap counter ---- */
+  .readout-panel{display:flex;flex-direction:column;gap:16px;justify-content:space-between;}
+  .lapcount{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    text-align:center;
+    line-height:.95;
+  }
+  .lapcount .num{
+    font-size:clamp(3.2rem,9vw,4.6rem);
+    color:var(--sign-white);
+    font-variant-numeric:tabular-nums;
+  }
+  .lapcount .num .of{color:var(--text-dim);font-size:.5em;}
+  .lapcount .label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.7rem;
+    letter-spacing:.2em;
+    color:var(--ring-green-bright);
+    text-transform:uppercase;
+    margin-top:2px;
+  }
+
+  .progress-bar{
+    height:8px;border-radius:5px;background:var(--asphalt-2);
+    border:1px solid #262d28;overflow:hidden;
+  }
+  .progress-bar > i{
+    display:block;height:100%;width:0%;
+    background:linear-gradient(90deg,var(--ring-green-bright),var(--curb-yellow));
+    transition:width .15s linear;
+  }
+
+  .stats-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  }
+  .stat{
+    background:var(--asphalt-2);
+    border:1px solid #262d28;
+    border-radius:8px;
+    padding:10px 12px;
+  }
+  .stat .k{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--text-dim);
+  }
+  .stat .v{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.35rem;
+    color:var(--sign-white);font-variant-numeric:tabular-nums;
+  }
+  .stat .v em{color:var(--ring-green-bright);font-style:normal;font-size:.6em;margin-left:4px;}
+
+  .controls{display:flex;flex-direction:column;gap:10px;}
+  .btn-row{display:flex;gap:8px;}
+  button{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:.95rem;
+    text-transform:uppercase;letter-spacing:.04em;
+    border:1px solid #2b332e;border-radius:7px;
+    background:var(--asphalt-2);color:var(--sign-white);
+    padding:10px 14px;cursor:pointer;flex:1;
+    transition:background .15s ease, border-color .15s ease, transform .05s ease;
+  }
+  button:hover{border-color:var(--ring-green-bright);}
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--ring-green);border-color:var(--ring-green);}
+  button.primary:hover{background:var(--ring-green-bright);color:#0c150f;}
+  button:focus-visible{outline:2px solid var(--curb-yellow);outline-offset:2px;}
+
+  .slider-row{
+    display:flex;align-items:center;gap:10px;
+    font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--text-dim);
+  }
+  input[type=range]{flex:1;accent-color:var(--ring-green-bright);}
+  .slider-val{color:var(--sign-white);font-weight:700;min-width:52px;text-align:right;}
+
+  #finishMsg{
+    display:none;
+    text-align:center;
+    font-family:'Rajdhani',sans-serif;font-weight:700;
+    color:var(--curb-yellow);
+    letter-spacing:.05em;
+    padding:8px;border:1px dashed var(--curb-yellow);border-radius:8px;
+  }
+
+  footer{
+    margin-top:26px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:.68rem;
+    color:var(--text-dim);
+    line-height:1.7;
+    border-top:1px solid #262d28;
+    padding-top:14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Nürburgring · Kombinierte 24H-Strecke</div>
+    <h1>100 <span>Runden</span> durch die<br>Grüne Hölle</h1>
+    <p class="subtitle">
+      GP-Strecke + Nordschleife 결합 레이아웃(약 25.378&nbsp;km, 154개 코너)을 100바퀴 도는
+      경량 시뮬레이터입니다. 실제 GPS 데이터가 아닌 트랙 형태를 본뜬 개략도이며,
+      코너 이름과 순서는 실제 서킷을 참고했습니다.
+    </p>
+  </header>
+
+  <div class="stage">
+
+    <!-- TRACK MAP -->
+    <section class="panel track-panel">
+      <div class="track-svg-holder">
+        <svg id="trackSvg" viewBox="0 0 1000 640" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <path id="trackBase" d="M 150,420 C 80,380 60,300 110,250 C 150,210 220,220 240,180 C 260,130 220,80 270,50 C 330,15 420,20 470,55 C 510,85 480,120 520,140 C 580,170 650,140 700,170 C 760,205 760,270 710,300 C 670,325 610,300 590,340 C 570,380 610,410 590,450 C 570,490 510,480 480,510 C 450,545 470,590 420,610 C 360,635 280,610 260,560 C 245,525 280,510 260,480 C 235,445 190,460 150,420 Z"
+                fill="none" stroke="#2a322c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+          <path id="trackProgress" d="M 150,420 C 80,380 60,300 110,250 C 150,210 220,220 240,180 C 260,130 220,80 270,50 C 330,15 420,20 470,55 C 510,85 480,120 520,140 C 580,170 650,140 700,170 C 760,205 760,270 710,300 C 670,325 610,300 590,340 C 570,380 610,410 590,450 C 570,490 510,480 480,510 C 450,545 470,590 420,610 C 360,635 280,610 260,560 C 245,525 280,510 260,480 C 235,445 190,460 150,420 Z"
+                fill="none" stroke="url(#gradTrack)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path id="trackCenter" d="M 150,420 C 80,380 60,300 110,250 C 150,210 220,220 240,180 C 260,130 220,80 270,50 C 330,15 420,20 470,55 C 510,85 480,120 520,140 C 580,170 650,140 700,170 C 760,205 760,270 710,300 C 670,325 610,300 590,340 C 570,380 610,410 590,450 C 570,490 510,480 480,510 C 450,545 470,590 420,610 C 360,635 280,610 260,560 C 245,525 280,510 260,480 C 235,445 190,460 150,420 Z"
+                fill="none" stroke="#4a544d" stroke-width="1" stroke-dasharray="6 8"/>
+          <defs>
+            <linearGradient id="gradTrack" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3fa46a"/>
+              <stop offset="100%" stop-color="#e0b23a"/>
+            </linearGradient>
+          </defs>
+          <g id="cornerDots"></g>
+          <circle id="startFinish" r="7" fill="#c1440e" stroke="#f0ede2" stroke-width="2"/>
+          <g id="carMarker">
+            <circle r="9" fill="#f0ede2"/>
+            <circle r="4.5" fill="#3fa46a"/>
+          </g>
+        </svg>
+      </div>
+      <div class="sign">
+        <small>현재 구간</small>
+        <span id="cornerName">Start / Ziel</span>
+      </div>
+      <div id="cornerLabel">코스: <b id="sectorName">GP-Strecke</b> · 이번 바퀴 진행률 <b id="lapPct">0%</b></div>
+    </section>
+
+    <!-- READOUT -->
+    <section class="panel readout-panel">
+      <div class="lapcount">
+        <div class="num"><span id="lapNow">0</span><span class="of">&nbsp;/&nbsp;100</span></div>
+        <div class="label">Runde · Lap</div>
+      </div>
+      <div class="progress-bar"><i id="totalProgressBar"></i></div>
+
+      <div id="finishMsg">🏁 ZIEL! 100 Runden geschafft — Respekt vor der Grünen Hölle.</div>
+
+      <div class="stats-grid">
+        <div class="stat"><div class="k">Sim-Zeit</div><div class="v" id="simTime">00:00:00</div></div>
+        <div class="stat"><div class="k">Geschwindigkeit</div><div class="v" id="speedNow">0 <em>km/h</em></div></div>
+        <div class="stat"><div class="k">Aktuelle Rundenzeit</div><div class="v" id="curLapTime">00:00</div></div>
+        <div class="stat"><div class="k">Beste Rundenzeit</div><div class="v" id="bestLapTime">–:––</div></div>
+        <div class="stat"><div class="k">Distanz</div><div class="v" id="distanceKm">0.0 <em>km</em></div></div>
+        <div class="stat"><div class="k">Verbleibend</div><div class="v" id="remainKm">2537.8 <em>km</em></div></div>
+      </div>
+
+      <div class="controls">
+        <div class="btn-row">
+          <button class="primary" id="btnStart">Start</button>
+          <button id="btnReset">Reset</button>
+        </div>
+        <div class="slider-row">
+          <span>Sim-Speed</span>
+          <input type="range" id="speedSlider" min="10" max="1000" step="10" value="150">
+          <span class="slider-val" id="speedSliderVal">150×</span>
+        </div>
+        <div class="slider-row">
+          <span>Renn-Tempo</span>
+          <input type="range" id="paceSlider" min="80" max="200" step="5" value="130">
+          <span class="slider-val" id="paceSliderVal">130 km/h</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    // 랩 거리: 25.378&nbsp;km (Nordschleife + GP-Strecke 결합 24h 레이아웃 기준) · 목표: 100랩 = 약 2,537.8&nbsp;km<br>
+    // 코너 이름/순서는 실제 서킷 구간을 참고했지만, 트랙 도형 자체는 개략적인 스케치입니다.<br>
+    // "Sim-Speed"는 재생 배속, "Renn-Tempo"는 평균 주행 속도(코너별로 가감속이 자동 적용됩니다).
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const LAP_KM = 25.378;
+  const TOTAL_LAPS = 100;
+
+  // corners in real running order, positioned as fraction of one lap (0-1), approximate.
+  const corners = [
+    {f:0.00, sector:'GP-Strecke', name:'Start / Ziel'},
+    {f:0.05, sector:'Nordschleife', name:'Hatzenbach'},
+    {f:0.10, sector:'Nordschleife', name:'Flugplatz'},
+    {f:0.13, sector:'Nordschleife', name:'Schwedenkreuz'},
+    {f:0.16, sector:'Nordschleife', name:'Aremberg'},
+    {f:0.19, sector:'Nordschleife', name:'Fuchsröhre'},
+    {f:0.22, sector:'Nordschleife', name:'Adenauer Forst'},
+    {f:0.26, sector:'Nordschleife', name:'Kallenhard'},
+    {f:0.30, sector:'Nordschleife', name:'Wehrseifen'},
+    {f:0.34, sector:'Nordschleife', name:'Breidscheid'},
+    {f:0.38, sector:'Nordschleife', name:'Ex-Mühle'},
+    {f:0.42, sector:'Nordschleife', name:'Bergwerk'},
+    {f:0.47, sector:'Nordschleife', name:'Kesselchen'},
+    {f:0.52, sector:'Nordschleife', name:'Klostertal'},
+    {f:0.58, sector:'Nordschleife', name:'Karussell'},
+    {f:0.62, sector:'Nordschleife', name:'Hohe Acht'},
+    {f:0.67, sector:'Nordschleife', name:'Wippermann'},
+    {f:0.71, sector:'Nordschleife', name:'Eschbach'},
+    {f:0.74, sector:'Nordschleife', name:'Brünnchen'},
+    {f:0.78, sector:'Nordschleife', name:'Pflanzgarten'},
+    {f:0.82, sector:'Nordschleife', name:'Stefan-Bellof-S'},
+    {f:0.86, sector:'Nordschleife', name:'Döttinger Höhe'},
+    {f:0.92, sector:'GP-Strecke', name:'Antoniusbuche'},
+    {f:0.95, sector:'GP-Strecke', name:'Tiergarten'},
+    {f:0.97, sector:'GP-Strecke', name:'Mutkurve'},
+  ];
+
+  const path = document.getElementById('trackProgress');
+  const total = path.getTotalLength();
+  path.style.strokeDasharray = total;
+  path.style.strokeDashoffset = total;
+
+  const carMarker = document.getElementById('carMarker');
+  const startFinish = document.getElementById('startFinish');
+  const p0 = path.getPointAtLength(0);
+  startFinish.setAttribute('cx', p0.x);
+  startFinish.setAttribute('cy', p0.y);
+
+  const dotsGroup = document.getElementById('cornerDots');
+  corners.forEach(c=>{
+    const pt = path.getPointAtLength(c.f*total);
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx', pt.x);
+    dot.setAttribute('cy', pt.y);
+    dot.setAttribute('r', 3);
+    dot.setAttribute('fill', '#e0b23a');
+    dot.setAttribute('opacity', '0.7');
+    dotsGroup.appendChild(dot);
+  });
+
+  function cornerAt(fraction){
+    let current = corners[0];
+    for(const c of corners){
+      if(fraction >= c.f) current = c; else break;
+    }
+    return current;
+  }
+
+  // state
+  let running = false;
+  let lapNow = 0;
+  let lapKmDone = 0;
+  let totalKmDone = 0;
+  let lapTimeSec = 0;
+  let simTimeSec = 0;
+  let bestLapSec = null;
+  let lastTs = null;
+  let finished = false;
+
+  const simSpeedSlider = document.getElementById('speedSlider');
+  const simSpeedVal = document.getElementById('speedSliderVal');
+  const paceSlider = document.getElementById('paceSlider');
+  const paceVal = document.getElementById('paceSliderVal');
+
+  simSpeedSlider.addEventListener('input', ()=> simSpeedVal.textContent = simSpeedSlider.value + '×');
+  paceSlider.addEventListener('input', ()=> paceVal.textContent = paceSlider.value + ' km/h');
+
+  const el = {
+    lapNow: document.getElementById('lapNow'),
+    lapPct: document.getElementById('lapPct'),
+    cornerName: document.getElementById('cornerName'),
+    sectorName: document.getElementById('sectorName'),
+    totalProgressBar: document.getElementById('totalProgressBar'),
+    simTime: document.getElementById('simTime'),
+    speedNow: document.getElementById('speedNow'),
+    curLapTime: document.getElementById('curLapTime'),
+    bestLapTime: document.getElementById('bestLapTime'),
+    distanceKm: document.getElementById('distanceKm'),
+    remainKm: document.getElementById('remainKm'),
+    finishMsg: document.getElementById('finishMsg'),
+    btnStart: document.getElementById('btnStart'),
+    btnReset: document.getElementById('btnReset'),
+  };
+
+  function fmtClock(totalSec){
+    totalSec = Math.floor(totalSec);
+    const h = Math.floor(totalSec/3600);
+    const m = Math.floor((totalSec%3600)/60);
+    const s = totalSec%60;
+    return [h,m,s].map((v,i)=> i===0 ? String(v).padStart(2,'0') : String(v).padStart(2,'0')).join(':');
+  }
+  function fmtLap(sec){
+    if(sec == null) return '–:––';
+    const m = Math.floor(sec/60);
+    const s = Math.floor(sec%60);
+    return String(m) + ':' + String(s).padStart(2,'0');
+  }
+
+  function render(fraction){
+    const pt = path.getPointAtLength(fraction*total);
+    carMarker.setAttribute('transform', `translate(${pt.x},${pt.y})`);
+    path.style.strokeDashoffset = total - (fraction*total);
+
+    const c = cornerAt(fraction);
+    el.cornerName.textContent = c.name;
+    el.sectorName.textContent = c.sector;
+    el.lapPct.textContent = Math.round(fraction*100) + '%';
+
+    el.lapNow.textContent = lapNow;
+    el.totalProgressBar.style.width = Math.min(100, (lapNow/TOTAL_LAPS)*100) + '%';
+    el.simTime.textContent = fmtClock(simTimeSec);
+    el.curLapTime.textContent = fmtLap(lapTimeSec);
+    el.bestLapTime.textContent = fmtLap(bestLapSec);
+    el.distanceKm.textContent = totalKmDone.toFixed(1) + ' km';
+    const remain = Math.max(0, TOTAL_LAPS*LAP_KM - totalKmDone);
+    el.remainKm.textContent = remain.toFixed(1) + ' km';
+  }
+
+  function tick(ts){
+    if(!running){ lastTs = null; return; }
+    if(lastTs == null) lastTs = ts;
+    const dtMs = ts - lastTs;
+    lastTs = ts;
+
+    const simSpeedMult = Number(simSpeedSlider.value);
+    const basePace = Number(paceSlider.value);
+    const dtSimHours = (dtMs/3600000) * simSpeedMult;
+    const dtSimSec = dtSimHours*3600;
+
+    const fraction = lapKmDone/LAP_KM;
+    const speedFactor = 0.72 + 0.28*Math.sin(fraction*2*Math.PI*7 + 1.2);
+    const curSpeed = Math.max(35, basePace*speedFactor);
+
+    const kmStep = curSpeed*dtSimHours;
+    lapKmDone += kmStep;
+    totalKmDone += kmStep;
+    lapTimeSec += dtSimSec;
+    simTimeSec += dtSimSec;
+
+    el.speedNow.innerHTML = Math.round(curSpeed) + ' <em>km/h</em>';
+
+    if(lapKmDone >= LAP_KM){
+      lapKmDone -= LAP_KM;
+      lapNow += 1;
+      if(bestLapSec == null || lapTimeSec < bestLapSec) bestLapSec = lapTimeSec;
+      lapTimeSec = 0;
+      if(lapNow >= TOTAL_LAPS){
+        finished = true;
+        running = false;
+        el.finishMsg.style.display = 'block';
+        el.btnStart.textContent = 'Start';
+        render(0);
+        return;
+      }
+    }
+
+    render(lapKmDone/LAP_KM);
+    requestAnimationFrame(tick);
+  }
+
+  el.btnStart.addEventListener('click', ()=>{
+    if(finished) return;
+    running = !running;
+    el.btnStart.textContent = running ? 'Pause' : 'Start';
+    if(running) requestAnimationFrame(tick);
+  });
+
+  el.btnReset.addEventListener('click', ()=>{
+    running = false;
+    finished = false;
+    lapNow = 0; lapKmDone = 0; totalKmDone = 0; lapTimeSec = 0; simTimeSec = 0; bestLapSec = null;
+    lastTs = null;
+    el.finishMsg.style.display = 'none';
+    el.btnStart.textContent = 'Start';
+    render(0);
+  });
+
+  render(0);
+})();
+</script>
+</body>
+</html>
